@@ -104,7 +104,27 @@ def _apply(transaction, session_ref, msg_ref, role: str, text: str, now: str) ->
     #   3. transaction.set(msg_ref, {"role": role, "text": text, "created_at": now})
     #   4. transaction.update(session_ref, {"message_count": count + 1})
     #   5. return msg_ref.id
-    raise NotImplementedError("Phase 5: implement _apply()")
+    snapshot = session_ref.get(transaction=transaction)
+    count = (snapshot.to_dict() or {}).get("message_count", 0)
+
+    transaction.set(msg_ref, {
+        "role": role,
+        "text": text,
+        "created_at": now
+    })
+
+    if snapshot.exists:
+        transaction.update(session_ref, {
+            "message_count": count + 1
+        })
+    else:
+        transaction.set(session_ref, {
+            "id": session_ref.id,
+            "created_at": now,
+            "message_count": 1
+        })
+
+    return msg_ref.id
 
 
 def run_in_transaction(db, func, *, rounds: int = 6):
